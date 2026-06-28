@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phone Validator API</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 50px auto;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    .nav {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 30px;
+    }
+    .nav button {
+      padding: 10px 20px;
+      cursor: pointer;
+      background: #f0f0f0;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    .nav button.active {
+      background: #007bff;
+      color: white;
+      border-color: #007bff;
+    }
+    .view {
+      display: none;
+      padding: 20px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+    }
+    .view.active {
+      display: block;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+    input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    button {
+      padding: 10px 20px;
+      cursor: pointer;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      margin-right: 10px;
+    }
+    button:hover {
+      background: #0056b3;
+    }
+    .result {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 4px;
+      white-space: pre-wrap;
+    }
+    .error {
+      color: red;
+      margin-top: 10px;
+    }
+    .success {
+      color: green;
+      margin-top: 10px;
+    }
+    .api-key-display {
+      margin-top: 20px;
+      padding: 10px;
+      background: #e8f5e9;
+      border-radius: 4px;
+      word-break: break-all;
+    }
+    .usage-display {
+      font-size: 18px;
+    }
+    .usage-display span {
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h1>Phone Validator API</h1>
+  
+  <div class="nav">
+    <button onclick="showView('auth')" id="btn-auth" class="active">Auth</button>
+    <button onclick="showView('playground')" id="btn-playground">Playground</button>
+    <button onclick="showView('usage')" id="btn-usage">Usage</button>
+  </div>
+
+  <!-- Auth View -->
+  <div id="auth-view" class="view active">
+    <h2>Register</h2>
+    <div class="form-group">
+      <label>Email:</label>
+      <input type="email" id="register-email" placeholder="Enter email">
+    </div>
+    <div class="form-group">
+      <label>Password:</label>
+      <input type="password" id="register-password" placeholder="Enter password">
+    </div>
+    <button onclick="register()">Register</button>
+    
+    <h2 style="margin-top: 30px;">Login</h2>
+    <div class="form-group">
+      <label>Email:</label>
+      <input type="email" id="login-email" placeholder="Enter email">
+    </div>
+    <div class="form-group">
+      <label>Password:</label>
+      <input type="password" id="login-password" placeholder="Enter password">
+    </div>
+    <button onclick="login()">Login</button>
+    
+    <div id="auth-result" class="result"></div>
+    <div id="api-key-display" class="api-key-display" style="display: none;"></div>
+  </div>
+
+  <!-- Playground View -->
+  <div id="playground-view" class="view">
+    <h2>Validate Phone Number</h2>
+    <div class="form-group">
+      <label>Phone Number:</label>
+      <input type="text" id="phone-number" placeholder="e.g., +923001234567">
+    </div>
+    <button onclick="validateNumber()">Validate</button>
+    <div id="validate-result" class="result"></div>
+  </div>
+
+  <!-- Usage View -->
+  <div id="usage-view" class="view">
+    <h2>API Usage</h2>
+    <div id="usage-result" class="usage-display"></div>
+    <button onclick="fetchUsage()" style="margin-top: 20px;">Refresh</button>
+  </div>
+
+  <script>
+    const API_BASE = 'http://localhost:3000';
+    let apiKey = localStorage.getItem('apiKey');
+
+    function showView(view) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+      document.getElementById(`${view}-view`).classList.add('active');
+      document.getElementById(`btn-${view}`).classList.add('active');
+      
+      if (view === 'usage') {
+        fetchUsage();
+      }
+      
+      updateApiKeyDisplay();
+    }
+
+    function updateApiKeyDisplay() {
+      const display = document.getElementById('api-key-display');
+      if (apiKey) {
+        display.style.display = 'block';
+        display.textContent = `API Key: ${apiKey}`;
+      } else {
+        display.style.display = 'none';
+      }
+    }
+
+    async function register() {
+      const email = document.getElementById('register-email').value;
+      const password = document.getElementById('register-password').value;
+      const resultDiv = document.getElementById('auth-result');
+      
+      try {
+        const res = await fetch(`${API_BASE}/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          apiKey = data.apiKey;
+          localStorage.setItem('apiKey', apiKey);
+          resultDiv.innerHTML = `<span class="success">Registration successful!</span>`;
+          updateApiKeyDisplay();
+        } else {
+          resultDiv.innerHTML = `<span class="error">${data.error}</span>`;
+        }
+      } catch (err) {
+        resultDiv.innerHTML = `<span class="error">Error: ${err.message}</span>`;
+      }
+    }
+
+    async function login() {
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+      const resultDiv = document.getElementById('auth-result');
+      
+      try {
+        const res = await fetch(`${API_BASE}/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          apiKey = data.apiKey;
+          localStorage.setItem('apiKey', apiKey);
+          resultDiv.innerHTML = `<span class="success">Login successful!</span>`;
+          updateApiKeyDisplay();
+        } else {
+          resultDiv.innerHTML = `<span class="error">${data.error}</span>`;
+        }
+      } catch (err) {
+        resultDiv.innerHTML = `<span class="error">Error: ${err.message}</span>`;
+      }
+    }
+
+    async function validateNumber() {
+      const phoneNumber = document.getElementById('phone-number').value;
+      const resultDiv = document.getElementById('validate-result');
+      
+      if (!apiKey) {
+        resultDiv.innerHTML = `<span class="error">Please register or login first</span>`;
+        return;
+      }
+      
+      try {
+        const res = await fetch(`${API_BASE}/validate`, {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey
+          },
+          body: JSON.stringify({ phoneNumber })
+        });
+        const data = await res.json();
+        resultDiv.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        resultDiv.innerHTML = `<span class="error">Error: ${err.message}</span>`;
+      }
+    }
+
+    async function fetchUsage() {
+      const resultDiv = document.getElementById('usage-result');
+      
+      if (!apiKey) {
+        resultDiv.innerHTML = `<span class="error">Please register or login first</span>`;
+        return;
+      }
+      
+      try {
+        const res = await fetch(`${API_BASE}/usage`, {
+          headers: { 'x-api-key': apiKey }
+        });
+        const data = await res.json();
+        resultDiv.innerHTML = `Usage: <span>${data.usageCount}</span> / ${data.requestLimit}`;
+      } catch (err) {
+        resultDiv.innerHTML = `<span class="error">Error: ${err.message}</span>`;
+      }
+    }
+
+    // Initialize
+    updateApiKeyDisplay();
+  </script>
+</body>
+</html>
